@@ -113,7 +113,7 @@ def show_sent():
                 if len(parts) >= 5:
                     # parts[0] = pošiljatelj, parts[3] = subject
                     # tree.insert stavlja te podatke u tablicu
-                    tree.insert("", "end", values=(parts[0], parts[3]))
+                    tree.insert("", "end", values=(parts[1], parts[3]))
     except FileNotFoundError:
         # Ako datoteka ne postoji (nema poruka), ne radimo ništa
         pass
