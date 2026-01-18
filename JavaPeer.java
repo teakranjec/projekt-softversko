@@ -1,0 +1,270 @@
+import java.net.*;
+import java.io.*;
+import java.util.*;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
+
+public class JavaPeer {
+
+    // Identitet ovog peer-a
+    String myEmail;
+    int myPort;
+
+    // Poznati peer-ovi (email -> IP + port)
+    Map<String, PeerInfo> peers = new HashMap<>();
+
+    // Poruke koje još nisu isporučene
+    List<Message> pendingMessages = new ArrayList<>();
+
+    File inboxFile;
+    File sentFile;
+    File outboxFile;
+
+    public JavaPeer(String email, int port) {
+        this.myEmail = email;
+        this.myPort = port;
+
+        new File("data").mkdir();
+        
+        inboxFile = new File("data/" + email + "_inbox.txt");
+        sentFile = new File("data/" + email + "_sent.txt");
+        outboxFile = new File("data/" + email + "_outbox.txt");
+    }
+    void loadPeers() {
+        try (BufferedReader br = new BufferedReader(new FileReader("users.txt"))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                String[] parts = line.split("\\|");
+                if (parts.length == 4) {
+                    String email = parts[0];
+                    String ip = parts[2];
+                    int port = Integer.parseInt(parts[3]);
+                    peers.put(email, new PeerInfo(ip, port));
+                }
+            }
+            System.out.println("Učitano " + peers.size() + " korisnika iz baze.");
+        } 
+        catch (IOException e) {
+            System.err.println("Greška pri učitavanju korisnika: " + e.getMessage());
+        }
+    }
+    // Glavna metoda
+    public static void main(String[] args) throws Exception {
+
+        // 1. Provjera argumenata
+        if (args.length != 2) {
+            System.out.println("Usage: java JavaPeer <email> <port>");
+            return;
+        }
+
+        // 2. Kreiranje instance (objekta)
+        JavaPeer peer = new JavaPeer(args[0], Integer.parseInt(args[1]));
+
+        // 3. Učitavanje korisnika iz datoteke (umjesto ručnog upisivanja)
+        peer.loadPeers(); 
+
+        // 4. Pokretanje servera
+        new Thread(() -> peer.startServer()).start();
+
+        // 5. Tajmer za retry
+        Timer timer = new Timer();
+        timer.schedule(new TimerTask() {
+            public void run() {
+                peer.retryPendingMessages();
+                peer.processOutbox();
+            }
+        }, 5000, 5000);
+
+    // Metoda koja provjerava outbox.txt, šalje poruke i briše ih
+    void processOutbox() {
+        if (!outboxFile.exists()) return;
+
+        try {
+            // 1. Čitamo sve poruke iz outbox-a
+            BufferedReader br = new BufferedReader(new FileReader(outboxFile));
+            String line;
+            List<String> linesProcessed = new ArrayList<>();
+
+            while ((line = br.readLine()) != null) {
+                // Ako je linija prazna, preskoči
+                if (line.trim().isEmpty()) continue;
+
+                Message msg = Message.fromString(line);
+                if (msg != null) {
+                    System.out.println("Java šalje poruku iz outboxa za: " + msg.to);
+                    
+                    // Pozivamo sendDirect ili dodajemo u pending
+                    // PAZI: Ovdje ne zovemo sendMessage() jer bi ona opet pisala u sent.txt!
+                    // Zovemo logiku slanja direktno:
+                    PeerInfo peer = peers.get(msg.to);
+                    if (peer != null && isPeerOnline(peer)) {
+                        sendDirect(peer, msg);
+                    } else {
+                        pendingMessages.add(msg);
+                    }
+                    linesProcessed.add(line);
+                }
+            }
+            br.close();
+
+            // 2. Ako smo pročitali poruke, BRISANJE sadržaja outbox.txt
+            // (sent.txt ostaje netaknut jer ga nismo ni otvarali)
+            if (!linesProcessed.isEmpty()) {
+                PrintWriter pw = new PrintWriter(outboxFile);
+                pw.print(""); // Piše prazan string, tj. briše sve
+                pw.close();
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+    // Server dio – prima dolazne poruke
+     void startServer() {
+        new Thread(() -> {
+            try {
+                ServerSocket serverSocket = new ServerSocket(myPort);
+                System.out.println("Peer sluša na portu " + myPort);
+
+                while (true) {
+                    Socket socket = serverSocket.accept();
+                    BufferedReader in = new BufferedReader(
+                            new InputStreamReader(socket.getInputStream())
+                    );
+
+                    String data = in.readLine();
+                    if (data != null) {
+                        Message msg = Message.fromString(data);
+                        saveInbox(msg);
+                        System.out.println("Primljena poruka: " + msg.text);
+                    }
+
+                    socket.close();
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }).start();
+    }
+
+    // Pokušaj slanja poruke
+    void sendMessage(Message msg) {
+        saveSent(msg);
+
+        PeerInfo peer = peers.get(msg.to);
+        if (peer != null && isPeerOnline(peer)) {
+            sendDirect(peer, msg);
+        } else {
+            pendingMessages.add(msg);
+        }
+    }
+
+    // Provjera je li peer online
+    boolean isPeerOnline(PeerInfo peer) {
+        try (Socket s = new Socket()) {
+            s.connect(new InetSocketAddress(peer.ip, peer.port), 2000);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    // Direktno slanje poruke
+    void sendDirect(PeerInfo peer, Message msg) {
+        try {
+            Socket socket = new Socket(peer.ip, peer.port);
+            PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+            out.println(msg.toFileString());
+            socket.close();
+        } catch (Exception e) {
+            pendingMessages.add(msg);
+        }
+    }
+
+    void retryPendingMessages() {
+    if (pendingMessages.isEmpty()) return;
+
+    System.out.println("Pokušaj ponovnog slanja neisporučenih poruka...");
+    Iterator<Message> iterator = pendingMessages.iterator();
+    
+    while (iterator.hasNext()) {
+        Message msg = iterator.next();
+        PeerInfo peer = peers.get(msg.to);
+        
+        if (peer != null) {
+            try {
+                // Pokušaj direktnog slanja
+                Socket socket = new Socket();
+                socket.connect(new InetSocketAddress(peer.ip, peer.port), 1000); // 1 sekunda timeout
+                PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+                out.println(msg.toFileString());
+                socket.close();
+                
+                System.out.println("Poruka uspješno isporučena korisniku: " + msg.to);
+                iterator.remove(); // Brišemo iz čekanja jer je poslana
+            } catch (IOException e) {
+                // Peer još nije online, ostaje u listi za idući pokušaj
+            }
+        }
+    }
+}
+
+    void saveInbox(Message msg) {
+        writeToFile(inboxFile, msg);
+    }
+
+    void saveSent(Message msg) {
+        writeToFile(sentFile, msg);
+    }
+
+    void writeToFile(File file, Message msg) {
+        try (BufferedWriter writer = new BufferedWriter(
+                new FileWriter(file, true))) {
+            writer.write(msg.toFileString());
+            writer.newLine();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+
+    // Pomoćna klasa za informacije o peer-u
+    static class PeerInfo {
+        String ip;
+        int port;
+
+        PeerInfo(String ip, int port) {
+            this.ip = ip;
+            this.port = port;
+        }
+    }
+
+    static class Message {
+        String from;
+        String to;
+        String text;
+        String subject;
+        String timestamp;
+
+        Message(String from, String to, String subject, String text) {
+            this.from = from;
+            this.to = to;
+            this.subject = subject;
+            this.text = text;
+            this.timestamp = LocalDateTime.now()
+                    .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        }
+
+        String toFileString() {
+            return from + "|" + to + "|" + timestamp + "|" + subject + "|" + text;
+        }
+
+        static Message fromString(String s) {
+            String[] p = s.split("\\|", 5);
+            Message m = new Message(p[0], p[1], p[3], p[4]);
+            m.timestamp = p[2];
+            return m;
+        }
+    }
+}
