@@ -75,6 +75,7 @@ public class JavaPeer {
                 peer.processOutbox();
             }
         }, 5000, 5000);
+    }
 
     // Metoda koja provjerava outbox.txt, šalje poruke i briše ih
     void processOutbox() {
@@ -183,32 +184,33 @@ public class JavaPeer {
     }
 
     void retryPendingMessages() {
-    if (pendingMessages.isEmpty()) return;
+        if (pendingMessages.isEmpty()) return;
 
-    System.out.println("Pokušaj ponovnog slanja neisporučenih poruka...");
-    Iterator<Message> iterator = pendingMessages.iterator();
+        System.out.println("Pokušaj ponovnog slanja neisporučenih poruka...");
+        Iterator<Message> iterator = pendingMessages.iterator();
     
-    while (iterator.hasNext()) {
-        Message msg = iterator.next();
-        PeerInfo peer = peers.get(msg.to);
+        while (iterator.hasNext()) {
+            Message msg = iterator.next();
+            PeerInfo peer = peers.get(msg.to);
         
-        if (peer != null) {
-            try {
-                // Pokušaj direktnog slanja
-                Socket socket = new Socket();
-                socket.connect(new InetSocketAddress(peer.ip, peer.port), 1000); // 1 sekunda timeout
-                PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
-                out.println(msg.toFileString());
-                socket.close();
+            if (peer != null) {
+                try {
+                    // Pokušaj direktnog slanja
+                    Socket socket = new Socket();
+                    socket.connect(new InetSocketAddress(peer.ip, peer.port), 1000); // 1 sekunda timeout
+                    PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+                    out.println(msg.toFileString());
+                    socket.close();
                 
-                System.out.println("Poruka uspješno isporučena korisniku: " + msg.to);
-                iterator.remove(); // Brišemo iz čekanja jer je poslana
-            } catch (IOException e) {
+                    System.out.println("Poruka uspješno isporučena korisniku: " + msg.to);
+                    iterator.remove(); // Brišemo iz čekanja jer je poslana
+                }
+                 catch (IOException e) {
                 // Peer još nije online, ostaje u listi za idući pokušaj
+                }
             }
         }
     }
-}
 
     void saveInbox(Message msg) {
         writeToFile(inboxFile, msg);
