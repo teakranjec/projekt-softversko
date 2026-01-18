@@ -1,7 +1,11 @@
 import tkinter as tk
 from tkinter import messagebox
 from tkinter import ttk
+from datetime import datetime
 
+import os
+if not os.path.exists("data"):
+    os.makedirs("data")
 
 window=tk.Tk()
 window.title("Mail")
@@ -9,12 +13,26 @@ window.geometry("600x400")
 window.configure(bg="#f9f5e3")
 window.resizable(False,False)
 
+def check_credentials(email, password):
+    try:
+        with open("users.txt", "r") as f:
+            for line in f:
+                parts = line.strip().split("|")
+                # parts[0] je email, parts[1] je lozinka
+                if parts[0] == email and parts[1] == password:
+                    return True
+    except FileNotFoundError:
+        messagebox.showerror("Error", "Baza korisnika nije pronađena!")
+    return False
+
 def login():
     email=email_entry.get()
     password=password_entry.get()
 
-    if email=="user@mail.com" and password=="1234":
+    if check_credentials(email, password):
         messagebox.showinfo("success","login yea!")
+        global current_user
+        current_user = email
         show_mail_menu()
     else:
         messagebox.showerror("error","fail!")
@@ -51,6 +69,18 @@ def show_inbox():
     tree.column("subject",width=200)
     tree.pack(fill="both",expand=True)
     scroll.config(command=tree.yview)
+    filename = f"data/{current_user}_inbox.txt"
+    try:
+        with open(filename, "r") as f:
+            for line in f:
+                parts = line.strip().split("|")
+                if len(parts) >= 5:
+                    # parts[0] = pošiljatelj, parts[3] = subject
+                    # tree.insert stavlja te podatke u tablicu
+                    tree.insert("", "end", values=(parts[0], parts[3]))
+    except FileNotFoundError:
+        # Ako datoteka ne postoji (nema poruka), ne radimo ništa
+        pass
     
 
 def show_sent():
@@ -75,6 +105,18 @@ def show_sent():
     tree.column("subject",width=200)
     tree.pack(fill="both",expand=True)
     scroll.config(command=tree.yview)
+    filename = f"data/{current_user}_sent.txt"
+    try:
+        with open(filename, "r") as f:
+            for line in f:
+                parts = line.strip().split("|")
+                if len(parts) >= 5:
+                    # parts[0] = pošiljatelj, parts[3] = subject
+                    # tree.insert stavlja te podatke u tablicu
+                    tree.insert("", "end", values=(parts[0], parts[3]))
+    except FileNotFoundError:
+        # Ako datoteka ne postoji (nema poruka), ne radimo ništa
+        pass
 
 
 def show_new_mail():
@@ -82,17 +124,51 @@ def show_new_mail():
         widget.destroy()
     tk.Button(window,text="Return",font=("Courier New",10,"bold"),bg="#d14081",fg="#f9f5e3",command=show_mail_menu).pack(anchor="nw",padx=5,pady=0)
     tk.Label(window,text="New Mail",font=("Courier New",20,"bold"),bg="#f9f5e3",fg="#ef798a").pack(anchor="n",pady=(0,15))
-    form=tk.Frame(window,bg="#ccf5ac")
-    form.pack(padx=30,fill="x")
-    tk.Label(form,text="To",font=("Courier New",12),bg="#ccf5ac",fg="#d14081").pack(anchor="w")
-    tk.Entry(form,width=35,font=("Courier New",11),bg="#f9f5e3",fg="#ef798a").pack(pady=(0,10))
-    tk.Label(form,text="Subject",font=("Courier New",12),bg="#ccf5ac",fg="#d14081").pack(anchor="w")
-    tk.Entry(form,width=35,font=("courier new",11),bg="#f9f5e3",fg="#ef798a").pack(pady=(0,10))
-    tk.Label(form,text="Message",font=("courier new",12,),bg="#ccf5ac",fg="#d14081").pack(anchor="w")
-    tk.Text(form,height=6,width=35,font=("courier new",11),bg="#f9f5e3",fg="#ef798a").pack(pady=(0,15))
-    tk.Button(window,text="Send",font=("Courier new",12,"bold"),bg="#d14081",fg="#f9f5e3",width=15).pack(pady=10)
+    form = tk.Frame(window, bg="#ccf5ac")
+    form.pack(padx=30, fill="x")
+    
+    tk.Label(form, text="To", font=("Courier New", 12), bg="#ccf5ac", fg="#d14081").pack(anchor="w")
+    # OVDJE JE BITNO: Spremi u varijablu to_entry
+    to_entry = tk.Entry(form, width=35, font=("Courier New", 11), bg="#f9f5e3", fg="#ef798a")
+    to_entry.pack(pady=(0, 10))
+    
+    tk.Label(form, text="Subject", font=("Courier New", 12), bg="#ccf5ac", fg="#d14081").pack(anchor="w")
+    # OVDJE JE BITNO: Spremi u varijablu subject_entry
+    subject_entry = tk.Entry(form, width=35, font=("courier new", 11), bg="#f9f5e3", fg="#ef798a")
+    subject_entry.pack(pady=(0, 10))
+    
+    tk.Label(form, text="Message", font=("courier new", 12,), bg="#ccf5ac", fg="#d14081").pack(anchor="w")
+    # OVDJE JE BITNO: Spremi u varijablu message_text
+    message_text = tk.Text(form, height=6, width=35, font=("courier new", 11), bg="#f9f5e3", fg="#ef798a")
+    message_text.pack(pady=(0, 15))
 
+    def send_action():
+        # Sada će ove varijable biti prepoznate jer su definirane iznad u istoj show_new_mail funkciji
+        to_email = to_entry.get().strip()
+        subject = subject_entry.get().strip()
+        msg_body = message_text.get("1.0", tk.END).strip()
+        
+        if to_email and subject and msg_body:
+            from datetime import datetime
+            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+            new_msg = f"{current_user}|{to_email}|{timestamp}|{subject}|{msg_body}\n"
+            sent_filename = f"data/{current_user}_sent.txt"
+            outbox_filename = f"data/{current_user}_outbox.txt"
+            
+            # 1. Zapiši u sent.txt (Za tvoj prikaz u GUI-ju - ovo NE brišemo)
+            with open(sent_filename, "a") as f:
+                f.write(new_msg)
+            
+            # 2. Zapiši u outbox.txt (Za Javu - ovo će Java obrisati kad pošalje)
+            with open(outbox_filename, "a") as f:
+                f.write(new_msg)
+            
+            messagebox.showinfo("Sent", "Message saved and queued for sending!")
+            show_mail_menu()
+        else:
+            messagebox.showwarning("Warning", "Fill in all fields!")
 
+    tk.Button(window, text="Send", font=("Courier new", 12, "bold"), bg="#d14081", fg="#f9f5e3", width=15, command=send_action).pack(pady=10)
 title=tk.Label(
     window,
     text="Mail Login",
@@ -147,4 +223,3 @@ login_button.pack(pady=15)
 
 
 window.mainloop()
-
