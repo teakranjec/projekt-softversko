@@ -1,0 +1,23 @@
+import java.io.*;
+
+public class PeerA {
+    public static void main(String[] args) {
+        // Ensure the inbox directory exists
+        File inboxDir = new File("inbox.txt");
+        if (!inboxDir.exists()) {
+            inboxDir.mkdir();
+        }
+
+        // Prepare the message
+        String message = "Pozdrav peerB! Poruka od peerA.";
+        
+        // Write the message to a file
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter("inbox/peerB.txt", true))) {
+            writer.write(message);
+            writer.newLine();
+            System.out.println("Poruka poslana PeerB i spremljena.");
+        } catch (IOException e) {
+            System.out.println("Greška prilikom pisanja poruke: " + e.getMessage());
+        }
+    }
+}
