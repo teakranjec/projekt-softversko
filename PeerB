@@ -1,0 +1,31 @@
+import java.io.*;
+
+public class PeerB {
+    public static void main(String[] args) {
+        // Ensure the inbox directory exists
+        File inboxDir = new File("inbox.txt");
+        if (!inboxDir.exists()) {
+            inboxDir.mkdir();
+        }
+
+        // Check for new messages
+        File inboxFile = new File("inbox/peerB.txt");
+
+        if (inboxFile.exists() && inboxFile.length() > 0) {
+            try (BufferedReader reader = new BufferedReader(new FileReader(inboxFile))) {
+                String line;
+                System.out.println("Inbox peerB:");
+                while ((line = reader.readLine()) != null) {
+                    System.out.println(line);
+                }
+            } catch (IOException e) {
+                System.out.println("Greška prilikom čitanja poruka: " + e.getMessage());
+            }
+
+            // Optionally delete the file after reading
+            inboxFile.delete();
+        } else {
+            System.out.println("Nema novih poruka.");
+        }
+    }
+}
