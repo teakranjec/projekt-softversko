@@ -1,3 +1,4 @@
+
 import tkinter as tk
 from tkinter import messagebox
 from tkinter import ttk
@@ -88,11 +89,11 @@ def view_message_sent(contact, subject, full_message):
     details_frame = tk.Frame(window, bg="#ccf5ac", padx=15, pady=15)
     details_frame.pack(fill="both", expand=True, padx=20, pady=10)
 
-    tk.Label(details_frame, text=f"To: {contact}", font=("Courier New", 11, "bold"), bg="#ccf5ac", anchor="w").pack(fill="x")
-    tk.Label(details_frame, text=f"Subject: {subject}", font=("Courier New", 11, "bold"), bg="#ccf5ac", anchor="w").pack(fill="x", pady=(0, 10))
+    tk.Label(details_frame, text=f"To: {contact}", font=("Courier New", 11, "bold"), bg="#ccf5ac",fg="#d14081", anchor="w").pack(fill="x")
+    tk.Label(details_frame, text=f"Subject: {subject}", font=("Courier New", 11, "bold"), bg="#ccf5ac",fg="#d14081", anchor="w").pack(fill="x", pady=(0, 10))
     
     # Text polje za poruku (readonly)
-    msg_area = tk.Text(details_frame, font=("Courier New", 11), bg="#f9f5e3", fg="#333333", height=10, wrap="word")
+    msg_area = tk.Text(details_frame, font=("Courier New", 11), bg="#f9f5e3", fg="#ef798a", height=10, wrap="word")
     msg_area.insert("1.0", full_message)
     msg_area.config(state="disabled")
     msg_area.pack(fill="both", expand=True)
@@ -111,11 +112,11 @@ def view_message_inbox(contact, subject, full_message):
     details_frame = tk.Frame(window, bg="#ccf5ac", padx=15, pady=15)
     details_frame.pack(fill="both", expand=True, padx=20, pady=10)
 
-    tk.Label(details_frame, text=f"From: {contact}", font=("Courier New", 11, "bold"), bg="#ccf5ac", anchor="w").pack(fill="x")
-    tk.Label(details_frame, text=f"Subject: {subject}", font=("Courier New", 11, "bold"), bg="#ccf5ac", anchor="w").pack(fill="x", pady=(0, 10))
+    tk.Label(details_frame, text=f"From: {contact}", font=("Courier New", 11, "bold"), bg="#ccf5ac",fg="#d14081", anchor="w").pack(fill="x")
+    tk.Label(details_frame, text=f"Subject: {subject}", font=("Courier New", 11, "bold"), bg="#ccf5ac",fg="#d14081", anchor="w").pack(fill="x", pady=(0, 10))
     
     # Text polje za poruku (readonly)
-    msg_area = tk.Text(details_frame, font=("Courier New", 11), bg="#f9f5e3", fg="#333333", height=10, wrap="word")
+    msg_area = tk.Text(details_frame, font=("Courier New", 11), bg="#f9f5e3", fg="#ef798a", height=10, wrap="word")
     msg_area.insert("1.0", full_message)
     msg_area.config(state="disabled")
     msg_area.pack(fill="both", expand=True)
@@ -131,7 +132,7 @@ def show_inbox():
     scroll.pack(side="right",fill="y")
     style=ttk.Style()
     style.theme_use("default")
-    style.configure("Treeview",background="#f9f5e3",foreground="#333333",fieldbackground="#f9f5e3",rowheight=30,font=("courier new",11))
+    style.configure("Treeview",background="#f9f5e3",foreground="#ef798a",fieldbackground="#f9f5e3",rowheight=30,font=("courier new",11))
     style.configure("Treeview.Heading",background="#ccf5ac",foreground="#ef798a",font=("courier new",11,"bold"))
     style.map("Treeview",background=[("selected","#ccf5ac")],foreground=[("selected","#ef798a")])
     columns=("time","sender","subject","message")
@@ -146,15 +147,20 @@ def show_inbox():
     tree.column("message",width=150)
     tree.pack(fill="both",expand=True)
     scroll.config(command=tree.yview)
+    tree.tag_configure('parni', background='#f9f5e3') 
+    tree.tag_configure('neparni', background='#ccf5ac')  
     filename = f"data/{current_user}_inbox.txt"
     try:
         with open(filename, "r") as f:
-            for line in f:
+            #ovo
+            for i,line in enumerate(f):
                 parts = line.strip().split("|")
                 if len(parts) >= 5:
                     # parts[0] = pošiljatelj, parts[3] = subject
                     # tree.insert stavlja te podatke u tablicu
-                    tree.insert("", "end", values=(parts[2], parts[0], parts[3], parts[4]))
+                    #ovo
+                    tag='parni'if i % 2==0 else 'neparni'
+                    tree.insert("", "end", values=(parts[2], parts[0], parts[3], parts[4]), tags=(tag,))
     except FileNotFoundError:
         # Ako datoteka ne postoji (nema poruka), ne radimo ništa
         pass
@@ -179,7 +185,7 @@ def show_sent():
     scroll.pack(side="right",fill="y")
     style=ttk.Style()
     style.theme_use("default")
-    style.configure("Treeview",background="#f9f5e3",foreground="#333333",fieldbackground="#f9f5e3",rowheight=30,font=("courier new",11))
+    style.configure("Treeview",background="#f9f5e3",foreground="#ef798a",fieldbackground="#f9f5e3",rowheight=30,font=("courier new",11))
     style.configure("Treeview.Heading",background="#ccf5ac",foreground="#ef798a",font=("courier new",11,"bold"))
     style.map("Treeview",background=[("selected","#ccf5ac")],foreground=[("selected","#ef798a")])
     columns=("time","sender","subject","message")
@@ -194,15 +200,18 @@ def show_sent():
     tree.column("message",width=150)
     tree.pack(fill="both",expand=True)
     scroll.config(command=tree.yview)
+    tree.tag_configure('parni', background='#f9f5e3') 
+    tree.tag_configure('neparni', background='#ccf5ac')
     filename = f"data/{current_user}_sent.txt"
     try:
         with open(filename, "r") as f:
-            for line in f:
+            for i,line in enumerate(f):
                 parts = line.strip().split("|")
                 if len(parts) >= 5:
                     # parts[0] = pošiljatelj, parts[3] = subject
                     # tree.insert stavlja te podatke u tablicu
-                    tree.insert("", "end", values=(parts[2], parts[1], parts[3], parts[4]))
+                    tag='parni'if i % 2==0 else 'neparni'
+                    tree.insert("", "end", values=(parts[2], parts[1], parts[3], parts[4]),tags=(tag,))
     except FileNotFoundError:
         # Ako datoteka ne postoji (nema poruka), ne radimo ništa
         pass
