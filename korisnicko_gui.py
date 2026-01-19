@@ -2,6 +2,9 @@ import tkinter as tk
 from tkinter import messagebox
 from tkinter import ttk
 from datetime import datetime
+import subprocess
+import threading
+
 
 import os
 if not os.path.exists("data"):
@@ -25,15 +28,39 @@ def check_credentials(email, password):
         messagebox.showerror("Error", "Baza korisnika nije pronađena!")
     return False
 
+#za dohvacanje current usera
+def get_user_network_data(email):
+    try:
+        with open("users.txt", "r") as f:
+            for line in f:
+                parts = line.strip().split("|")
+                if parts[0] == email:
+                    # parts[2] je IP, parts[3] je port
+                    return parts[2], parts[3]
+    except Exception:
+        pass
+    return "127.0.0.1", "6001" # Default ako ne nađe
+
+def start_java_engine(email, port):
+    def run():
+        # Pokreće Javu na Windowsima s portom koji je u users.txt
+        cmd = ["java", "JavaPeer.java", email, port]
+        subprocess.run(cmd, shell=True)
+    
+    # Pokrećemo u pozadini da GUI ne zablokira
+    threading.Thread(target=run, daemon=True).start()
+
 def login():
     email=email_entry.get()
     password=password_entry.get()
 
     if check_credentials(email, password):
         messagebox.showinfo("success","login yea!")
-        global current_user
+        global current_user, current_ip, current_port
         current_user = email
+        current_ip, current_port = get_user_network_data(email)
         show_mail_menu()
+        start_java_engine(current_user, current_port)
     else:
         messagebox.showerror("error","fail!")
 
@@ -107,14 +134,16 @@ def show_inbox():
     style.configure("Treeview",background="#f9f5e3",foreground="#333333",fieldbackground="#f9f5e3",rowheight=30,font=("courier new",11))
     style.configure("Treeview.Heading",background="#ccf5ac",foreground="#ef798a",font=("courier new",11,"bold"))
     style.map("Treeview",background=[("selected","#ccf5ac")],foreground=[("selected","#ef798a")])
-    columns=("sender","subject","message")
+    columns=("time","sender","subject","message")
     tree=ttk.Treeview(container,columns=columns,show="headings",yscrollcommand=scroll.set)
     tree.heading("sender",text="from")
     tree.heading("subject",text="subject")
     tree.heading("message",text="message")
+    tree.heading("time",text="time")
+    tree.column("time",width=150)
     tree.column("sender",width=50)
     tree.column("subject",width=100)
-    tree.column("message",width=200)
+    tree.column("message",width=150)
     tree.pack(fill="both",expand=True)
     scroll.config(command=tree.yview)
     filename = f"data/{current_user}_inbox.txt"
@@ -125,7 +154,7 @@ def show_inbox():
                 if len(parts) >= 5:
                     # parts[0] = pošiljatelj, parts[3] = subject
                     # tree.insert stavlja te podatke u tablicu
-                    tree.insert("", "end", values=(parts[0], parts[3], parts[4]))
+                    tree.insert("", "end", values=(parts[2], parts[0], parts[3], parts[4]))
     except FileNotFoundError:
         # Ako datoteka ne postoji (nema poruka), ne radimo ništa
         pass
@@ -134,7 +163,7 @@ def show_inbox():
         if selected:
             item = tree.item(selected[0])
             vals = item['values']
-            view_message_inbox(vals[0], vals[1], vals[2])
+            view_message_inbox(vals[1], vals[2], vals[3])
 
     tree.bind("<Double-1>", on_double_click)
     
@@ -153,14 +182,16 @@ def show_sent():
     style.configure("Treeview",background="#f9f5e3",foreground="#333333",fieldbackground="#f9f5e3",rowheight=30,font=("courier new",11))
     style.configure("Treeview.Heading",background="#ccf5ac",foreground="#ef798a",font=("courier new",11,"bold"))
     style.map("Treeview",background=[("selected","#ccf5ac")],foreground=[("selected","#ef798a")])
-    columns=("sender","subject","message")
+    columns=("time","sender","subject","message")
     tree=ttk.Treeview(container,columns=columns,show="headings",yscrollcommand=scroll.set)
     tree.heading("sender",text="to")
     tree.heading("subject",text="subject")
     tree.heading("message",text="message")
+    tree.heading("time",text="Time")
+    tree.column("time",width=150)
     tree.column("sender",width=50)
     tree.column("subject",width=100)
-    tree.column("message",width=200)
+    tree.column("message",width=150)
     tree.pack(fill="both",expand=True)
     scroll.config(command=tree.yview)
     filename = f"data/{current_user}_sent.txt"
@@ -171,7 +202,7 @@ def show_sent():
                 if len(parts) >= 5:
                     # parts[0] = pošiljatelj, parts[3] = subject
                     # tree.insert stavlja te podatke u tablicu
-                    tree.insert("", "end", values=(parts[0], parts[3], parts[4]))
+                    tree.insert("", "end", values=(parts[2], parts[1], parts[3], parts[4]))
     except FileNotFoundError:
         # Ako datoteka ne postoji (nema poruka), ne radimo ništa
         pass
@@ -180,8 +211,8 @@ def show_sent():
         if selected:
             item = tree.item(selected[0])
             vals = item['values']
-            view_message_sent(vals[0], vals[1], vals[2])
-            
+            view_message_sent(vals[1], vals[2], vals[3])
+
     tree.bind("<Double-1>", on_double_click)
     
 
@@ -289,4 +320,3 @@ login_button.pack(pady=15)
 
 
 window.mainloop()
-
