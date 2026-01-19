@@ -47,6 +47,52 @@ def show_mail_menu():
     tk.Button(window,text="New Mail",font=("courier New",12),width=20,bg="#ccf5ac",fg="#ef798a",command=show_new_mail).pack(pady=5)
     tk.Button(window,text="Log out",font=("courier new",12),bg="#d14081",fg="#f9f5e3",command=window.destroy).pack(pady=20)
 
+def view_message_sent(contact, subject, full_message):
+    for widget in window.winfo_children():
+        widget.destroy()
+    
+    # Gumb za povratak
+    tk.Button(window, text="← Back to Menu", font=("Courier New", 10, "bold"), 
+              bg="#d14081", fg="#f9f5e3", command=show_mail_menu).pack(anchor="nw", padx=10, pady=10)
+    
+    tk.Label(window, text="Message View", font=("Courier New", 18, "bold"), bg="#f9f5e3", fg="#ef798a").pack(pady=5)
+
+    # Okvir za detalje
+    details_frame = tk.Frame(window, bg="#ccf5ac", padx=15, pady=15)
+    details_frame.pack(fill="both", expand=True, padx=20, pady=10)
+
+    tk.Label(details_frame, text=f"To: {contact}", font=("Courier New", 11, "bold"), bg="#ccf5ac", anchor="w").pack(fill="x")
+    tk.Label(details_frame, text=f"Subject: {subject}", font=("Courier New", 11, "bold"), bg="#ccf5ac", anchor="w").pack(fill="x", pady=(0, 10))
+    
+    # Text polje za poruku (readonly)
+    msg_area = tk.Text(details_frame, font=("Courier New", 11), bg="#f9f5e3", fg="#333333", height=10, wrap="word")
+    msg_area.insert("1.0", full_message)
+    msg_area.config(state="disabled")
+    msg_area.pack(fill="both", expand=True)
+
+def view_message_inbox(contact, subject, full_message):
+    for widget in window.winfo_children():
+        widget.destroy()
+    
+    # Gumb za povratak
+    tk.Button(window, text="← Back to Menu", font=("Courier New", 10, "bold"), 
+              bg="#d14081", fg="#f9f5e3", command=show_mail_menu).pack(anchor="nw", padx=10, pady=10)
+    
+    tk.Label(window, text="Message View", font=("Courier New", 18, "bold"), bg="#f9f5e3", fg="#ef798a").pack(pady=5)
+
+    # Okvir za detalje
+    details_frame = tk.Frame(window, bg="#ccf5ac", padx=15, pady=15)
+    details_frame.pack(fill="both", expand=True, padx=20, pady=10)
+
+    tk.Label(details_frame, text=f"From: {contact}", font=("Courier New", 11, "bold"), bg="#ccf5ac", anchor="w").pack(fill="x")
+    tk.Label(details_frame, text=f"Subject: {subject}", font=("Courier New", 11, "bold"), bg="#ccf5ac", anchor="w").pack(fill="x", pady=(0, 10))
+    
+    # Text polje za poruku (readonly)
+    msg_area = tk.Text(details_frame, font=("Courier New", 11), bg="#f9f5e3", fg="#333333", height=10, wrap="word")
+    msg_area.insert("1.0", full_message)
+    msg_area.config(state="disabled")
+    msg_area.pack(fill="both", expand=True)
+
 def show_inbox():
     for widget in window.winfo_children():
         widget.destroy()
@@ -61,12 +107,14 @@ def show_inbox():
     style.configure("Treeview",background="#f9f5e3",foreground="#333333",fieldbackground="#f9f5e3",rowheight=30,font=("courier new",11))
     style.configure("Treeview.Heading",background="#ccf5ac",foreground="#ef798a",font=("courier new",11,"bold"))
     style.map("Treeview",background=[("selected","#ccf5ac")],foreground=[("selected","#ef798a")])
-    columns=("sender","subject")
+    columns=("sender","subject","message")
     tree=ttk.Treeview(container,columns=columns,show="headings",yscrollcommand=scroll.set)
     tree.heading("sender",text="from")
     tree.heading("subject",text="subject")
-    tree.column("sender",width=120)
-    tree.column("subject",width=200)
+    tree.heading("message",text="message")
+    tree.column("sender",width=50)
+    tree.column("subject",width=100)
+    tree.column("message",width=200)
     tree.pack(fill="both",expand=True)
     scroll.config(command=tree.yview)
     filename = f"data/{current_user}_inbox.txt"
@@ -77,10 +125,18 @@ def show_inbox():
                 if len(parts) >= 5:
                     # parts[0] = pošiljatelj, parts[3] = subject
                     # tree.insert stavlja te podatke u tablicu
-                    tree.insert("", "end", values=(parts[0], parts[3]))
+                    tree.insert("", "end", values=(parts[0], parts[3], parts[4]))
     except FileNotFoundError:
         # Ako datoteka ne postoji (nema poruka), ne radimo ništa
         pass
+    def on_double_click(event):
+        selected = tree.selection()
+        if selected:
+            item = tree.item(selected[0])
+            vals = item['values']
+            view_message_inbox(vals[0], vals[1], vals[2])
+
+    tree.bind("<Double-1>", on_double_click)
     
 
 def show_sent():
@@ -97,12 +153,14 @@ def show_sent():
     style.configure("Treeview",background="#f9f5e3",foreground="#333333",fieldbackground="#f9f5e3",rowheight=30,font=("courier new",11))
     style.configure("Treeview.Heading",background="#ccf5ac",foreground="#ef798a",font=("courier new",11,"bold"))
     style.map("Treeview",background=[("selected","#ccf5ac")],foreground=[("selected","#ef798a")])
-    columns=("sender","subject")
+    columns=("sender","subject","message")
     tree=ttk.Treeview(container,columns=columns,show="headings",yscrollcommand=scroll.set)
     tree.heading("sender",text="to")
     tree.heading("subject",text="subject")
-    tree.column("sender",width=120)
-    tree.column("subject",width=200)
+    tree.heading("message",text="message")
+    tree.column("sender",width=50)
+    tree.column("subject",width=100)
+    tree.column("message",width=200)
     tree.pack(fill="both",expand=True)
     scroll.config(command=tree.yview)
     filename = f"data/{current_user}_sent.txt"
@@ -113,11 +171,19 @@ def show_sent():
                 if len(parts) >= 5:
                     # parts[0] = pošiljatelj, parts[3] = subject
                     # tree.insert stavlja te podatke u tablicu
-                    tree.insert("", "end", values=(parts[1], parts[3]))
+                    tree.insert("", "end", values=(parts[0], parts[3], parts[4]))
     except FileNotFoundError:
         # Ako datoteka ne postoji (nema poruka), ne radimo ništa
         pass
-
+    def on_double_click(event):
+        selected = tree.selection()
+        if selected:
+            item = tree.item(selected[0])
+            vals = item['values']
+            view_message_sent(vals[0], vals[1], vals[2])
+            
+    tree.bind("<Double-1>", on_double_click)
+    
 
 def show_new_mail():
     for widget in window.winfo_children():
@@ -223,3 +289,4 @@ login_button.pack(pady=15)
 
 
 window.mainloop()
+
