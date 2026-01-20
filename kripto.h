@@ -1,6 +1,6 @@
 #ifndef KRIPTO_H
 #define KRIPTO_H //zaštita od dvostrukog uključivanja
-
+#include <stddef.h> 
 #include <stdint.h>
 
 #ifdef __cplusplus
