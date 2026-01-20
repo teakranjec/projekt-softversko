@@ -3,6 +3,76 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sodium.h>
+#include <vector>
+
+extern "C" {
+    char* encrypt_string_base64(const char* plaintext, const uint8_t public_key[32])
+    {
+        uint8_t *encription_key = nullptr, *encription_text = nullptr;
+        size_t encription_key_len =0, encription_text_len = 0;
+        uint8_t nonce[24];
+
+        if(kripto_sifriraj_poruku ((const uint8_t*)plaintext,
+                                    public_key, 
+                                    strlen(plaintext), 
+                                    &encription_key, 
+                                    &encription_key_len, 
+                                    nonce, 
+                                    &encription_text, 
+                                    &encription_text_len) != 0)
+            return nullptr; 
+
+        size_t total_len = encription_key_len + 24 + encription_text_len;
+        std::vector<uint8_t> buffer(total_len); 
+        //u vector stavljamo oblik <kljuc><nonce><poruka>
+        memcpy(buffer.data(), encription_key, encription_key_len); //lakše nego push_back
+        memcpy(buffer.data() + encription_key_len, nonce, 24);
+        memcpy(buffer.data() + encription_key_len + 24, encription_text, encription_text_len);
+
+        size_t b64_len = sodium_base64_encoded_len(total_len, sodium_base64_VARIANT_ORIGINAL);
+        char* b64 = (char*) malloc(b64_len);
+
+        sodium_bin2base64(b64, b64_len, buffer.data(), total_len, sodium_base64_VARIANT_ORIGINAL);
+        
+        kripto_sigurno_oslobodi(encription_key, encription_key_len);
+        kripto_sigurno_oslobodi(encription_text, encription_text_len);
+
+        return b64;
+    }
+    char* decrypt_string_base64(const char* b64cipher, const uint8_t public_key[32], const uint8_t private_key[32])
+    {
+            //Podsjetnik: b64cypher je oblika <kljuc><nonce><poruka>
+            size_t bin_len, b64_len = strlen(b64cipher);
+            std::vector<uint8_t> bin(b64_len);
+
+            sodium_base642bin(bin.data(), bin.size(),
+                            b64cipher, b64_len,
+                            nullptr, &bin_len, 
+                            nullptr, sodium_base64_VARIANT_ORIGINAL);
+
+            size_t encription_key_len = crypto_box_SEALBYTES + crypto_secretbox_KEYBYTES;
+            uint8_t* encription_key = bin.data();
+            uint8_t* nonce = bin.data() + encription_key_len;
+            uint8_t* text = bin.data() + encription_key_len + 24;
+            size_t encription_text_len = bin_len - encription_key_len - 24;
+
+            uint8_t* plaintext = nullptr;
+            size_t plaintext_len = 0;
+
+            if(kripto_desifriraj_poruku(public_key, private_key,
+            encription_key, encription_key_len,
+            nonce, text, encription_text_len,
+            &plaintext, &plaintext_len) != 0)
+                return nullptr;
+
+            char* result = (char*)malloc(plaintext_len + 1);
+            memcpy(result, plaintext, plaintext_len);
+            result[plaintext_len] = '\0';
+                
+            kripto_sigurno_oslobodi(plaintext, plaintext_len);
+            return result;
+    }
+}
 
 int kripto_init(void){
     if(sodium_init()<0)
