@@ -8,3 +8,6 @@ java -cp . JavaPeer {mail} {port}
 
 otvori korisnicko_gui:
 python korisnicko_gui.py
+
+funkcija za test JNI
+g++ -std=c++17 -fPIC -shared   KriptoJNI.cpp kripto.cpp   -o libkripto.so   -lsodium   -I/usr/lib/jvm/java-17-openjdk-amd64/include   -I/usr/lib/jvm/java-17-openjdk-amd64/include/linux

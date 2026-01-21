@@ -6,6 +6,10 @@
 #ifdef __cplusplus
 extern "C" {
 #endif //kompatibilnost s c++
+    char* encrypt_string_base64(const char* plaintext, const uint8_t public_key[32]);
+    char* decrypt_string_base64(const char* b64cipher, const uint8_t public_key[32], const uint8_t private_key[32]);
+
+
 
 int kripto_init(void);
 int kripto_generiraj_kljuceve(uint8_t javni_kljuc[32], uint8_t privatni_kljuc[32]);
