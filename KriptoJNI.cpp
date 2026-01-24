@@ -22,8 +22,6 @@ extern "C" {
         const char *message = env->GetStringUTFChars(plaintext, nullptr);
         jbyte *public_key = env->GetByteArrayElements(publicKey, nullptr);
         jsize keyLen = env->GetArrayLength(publicKey);
-        if(keyLen != 32) //ključ mora biti duljine 32
-            return nullptr;
         
         char *encrypted = encrypt_string_base64(message, reinterpret_cast<uint8_t*>(public_key));
 

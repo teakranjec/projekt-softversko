@@ -3,9 +3,31 @@ import java.io.*;
 import java.util.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 
 
 public class JavaPeer {
+    Kripto kripto = new Kripto();
+
+    byte[] myPublicKey;
+    byte[] myPrivateKey;
+    Map<String,byte[]> publicKeys = new HashMap<>();
+
+    //Učitaj sve public keyeve
+    byte[] readKey(String path) throws IOException{
+        return java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path));
+    }
+
+    void loadMyKeys(){
+        try{
+            myPublicKey = readKey("data/" + myEmail + "/public.key");
+            myPrivateKey = readKey("data/" + myEmail + "/private.key");
+        } catch(IOException exc){
+            throw new RuntimeException("Ne mogu učitat svoje ključeve", exc);
+        }
+    }
+
 
     // Identitet ovog peer-a
     String myEmail;
@@ -41,6 +63,7 @@ public class JavaPeer {
                     String ip = parts[2];
                     int port = Integer.parseInt(parts[3]);
                     peers.put(email, new PeerInfo(ip, port));
+                    publicKeys.put(email, readKey("data/" + email+ "/public.key"));
                 }
             }
             System.out.println("Učitano " + peers.size() + " korisnika iz baze.");
@@ -60,9 +83,9 @@ public class JavaPeer {
 
         // 2. Kreiranje instance (objekta)
         JavaPeer peer = new JavaPeer(args[0], Integer.parseInt(args[1]));
-
-        // 3. Učitavanje korisnika iz datoteke (umjesto ručnog upisivanja)
-        peer.loadPeers(); 
+        // 3. Učitavanje korisnika i kljućeva iz datoteke (umjesto ručnog upisivanja)
+        peer.loadPeers();
+        peer.loadMyKeys(); 
 
         // 4. Pokretanje servera
         new Thread(() -> peer.startServer()).start();
@@ -137,8 +160,25 @@ public class JavaPeer {
                     String data = in.readLine();
                     if (data != null) {
                         Message msg = Message.fromString(data);
+                        byte[] senderPublicKey = publicKeys.get(msg.from);
+                        
+                        if(myPublicKey == null)
+                        {
+                          System.out.println("Nedostaje javni ključ pošiljatelja: " + msg.from);
+                                msg.text = "[NEDEKRIPTIRANA PORUKA]";  
+                        }
+                        else{
+                        String dekriptirano = kripto.decrypt(msg.text, myPrivateKey);
+                        if(dekriptirano == null){
+                            System.out.println("Dekriptiranje poruke od " + msg.from + " nije uspjelo!");
+                            msg.text = "[NEDEKRIPTIRANA PORUKA]";
+                        }
+                        else
+                            msg.text = dekriptirano;
+                            
                         saveInbox(msg);
                         System.out.println("Primljena poruka: " + msg.text);
+                        }
                     }
 
                     socket.close();
@@ -174,9 +214,15 @@ public class JavaPeer {
     // Direktno slanje poruke
     void sendDirect(PeerInfo peer, Message msg) {
         try {
+            byte[] keyReciever = publicKeys.get(msg.to);
+
+            String encryptedTxt = kripto.encrypt(msg.text, keyReciever);
+
+            Message encryptedMsg = new Message(msg.from, msg.to, msg.subject, encryptedTxt);
+
             Socket socket = new Socket(peer.ip, peer.port);
             PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
-            out.println(msg.toFileString());
+            out.println(encryptedMsg.toFileString());
             socket.close();
         } catch (Exception e) {
             pendingMessages.add(msg);

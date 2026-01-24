@@ -12,15 +12,18 @@ extern "C" {
         size_t encription_key_len =0, encription_text_len = 0;
         uint8_t nonce[24];
 
-        if(kripto_sifriraj_poruku ((const uint8_t*)plaintext,
-                                    public_key, 
-                                    strlen(plaintext), 
+        if(kripto_sifriraj_poruku (  public_key,
+                                    (const uint8_t*)plaintext,
+                                    strlen(plaintext),  
                                     &encription_key, 
                                     &encription_key_len, 
                                     nonce, 
                                     &encription_text, 
                                     &encription_text_len) != 0)
-            return nullptr; 
+                                    {
+                                        printf("DEBUG: kripto_sifriraj_poruku failed!\n");
+                                        return nullptr; 
+                                    }
 
         size_t total_len = encription_key_len + 24 + encription_text_len;
         std::vector<uint8_t> buffer(total_len); 
@@ -44,7 +47,6 @@ extern "C" {
             //Podsjetnik: b64cypher je oblika <kljuc><nonce><poruka>
             size_t bin_len, b64_len = strlen(b64cipher);
             std::vector<uint8_t> bin(b64_len);
-
             sodium_base642bin(bin.data(), bin.size(),
                             b64cipher, b64_len,
                             nullptr, &bin_len, 
