@@ -248,10 +248,20 @@ public class JavaPeer {
             if (peer != null) {
                 try {
                     // Pokušaj direktnog slanja
+                    byte[] keyReciever = publicKeys.get(msg.to);
+                    if(keyReciever == null){
+                        System.out.println("Nedostaje javni ključ primatelja: " + msg.to);
+                        continue;
+                    }
+                    String encryptedTxt = kripto.encrypt(msg.text, keyReciever);
+                    String encryptedSubject = kripto.encrypt(msg.subject, keyReciever);
+
+                    Message encryptedMsg = new Message(msg.from, msg.to, encryptedSubject, encryptedTxt);
+
                     Socket socket = new Socket();
                     socket.connect(new InetSocketAddress(peer.ip, peer.port), 1000); // 1 sekunda timeout
                     PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
-                    out.println(msg.toFileString());
+                    out.println(encryptedMsg.toFileString());
                     socket.close();
                 
                     System.out.println("Poruka uspješno isporučena korisniku: " + msg.to);
