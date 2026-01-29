@@ -168,16 +168,21 @@ public class JavaPeer {
                                 msg.text = "[NEDEKRIPTIRANA PORUKA]";  
                         }
                         else{
-                        String dekriptirano = kripto.decrypt(msg.text, myPrivateKey);
-                        if(dekriptirano == null){
+                        String dekriptiranoMsg = kripto.decrypt(msg.text, myPublicKey, myPrivateKey);
+                        String dekriptiranoSubject = kripto.decrypt(msg.subject, myPublicKey, myPrivateKey);
+
+                        //Provjeri ispravnost
+                        if(dekriptiranoMsg == null || dekriptiranoSubject == null){
                             System.out.println("Dekriptiranje poruke od " + msg.from + " nije uspjelo!");
                             msg.text = "[NEDEKRIPTIRANA PORUKA]";
+                            msg.subject = "[NEDEKRIPTIRAN SUBJECT]";
                         }
-                        else
-                            msg.text = dekriptirano;
-                            
+                        else{
+                            msg.text = dekriptiranoMsg;
+                            msg.subject = dekriptiranoSubject;
+                        }    
                         saveInbox(msg);
-                        System.out.println("Primljena poruka: " + msg.text);
+                        System.out.println("Subject poruke:" + msg.subject + "\nPrimljena poruka: " + msg.text);
                         }
                     }
 
@@ -217,8 +222,9 @@ public class JavaPeer {
             byte[] keyReciever = publicKeys.get(msg.to);
 
             String encryptedTxt = kripto.encrypt(msg.text, keyReciever);
+            String encryptedSubject = kripto.encrypt(msg.subject, keyReciever);
 
-            Message encryptedMsg = new Message(msg.from, msg.to, msg.subject, encryptedTxt);
+            Message encryptedMsg = new Message(msg.from, msg.to, encryptedSubject, encryptedTxt);
 
             Socket socket = new Socket(peer.ip, peer.port);
             PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
