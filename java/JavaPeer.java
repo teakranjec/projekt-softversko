@@ -21,8 +21,15 @@ public class JavaPeer {
 
     void loadMyKeys(){
         try{
-            myPublicKey = readKey("data/" + myEmail + "/public.key");
-            myPrivateKey = readKey("data/" + myEmail + "/private.key");
+            File dataDir = new File("../data");
+            File userDir = new File(dataDir, myEmail);
+
+            if(!userDir.exists()){
+                userDir.mkdirs();
+            }
+
+            myPublicKey = readKey(new File(userDir, "public.key").getAbsolutePath());
+            myPrivateKey = readKey(new File(userDir, "private.key").getAbsolutePath());
         } catch(IOException exc){
             throw new RuntimeException("Ne mogu učitat svoje ključeve", exc);
         }
@@ -47,14 +54,15 @@ public class JavaPeer {
         this.myEmail = email;
         this.myPort = port;
 
-        new File("data").mkdir();
+        String baseDir = System.getProperty("user.dir");
+        File dataDir = new File(baseDir, "../data");
         
-        inboxFile = new File("data/" + email + "_inbox.txt");
-        sentFile = new File("data/" + email + "_sent.txt");
-        outboxFile = new File("data/" + email + "_outbox.txt");
+        inboxFile = new File(dataDir, email + "_inbox.txt");
+        sentFile = new File(dataDir, email + "_sent.txt");
+        outboxFile = new File(dataDir, email + "_outbox.txt");
     }
     void loadPeers() {
-        try (BufferedReader br = new BufferedReader(new FileReader("users.txt"))) {
+        try (BufferedReader br = new BufferedReader(new FileReader("../data/users.txt"))) {
             String line;
             while ((line = br.readLine()) != null) {
                 String[] parts = line.split("\\|");
@@ -63,7 +71,7 @@ public class JavaPeer {
                     String ip = parts[2];
                     int port = Integer.parseInt(parts[3]);
                     peers.put(email, new PeerInfo(ip, port));
-                    publicKeys.put(email, readKey("data/" + email+ "/public.key"));
+                    publicKeys.put(email, readKey("../data/" + email+ "/public.key"));
                 }
             }
             System.out.println("Učitano " + peers.size() + " korisnika iz baze.");
@@ -102,7 +110,7 @@ public class JavaPeer {
 
     // Metoda koja provjerava outbox.txt, šalje poruke i briše ih
     void processOutbox() {
-        if (!outboxFile.exists()) return;
+        if (!outboxFile.exists()) return; //JAOOO OVA LINIJA KODA MI JE DALA GLAVOBOLJE
 
         try {
             // 1. Čitamo sve poruke iz outbox-a

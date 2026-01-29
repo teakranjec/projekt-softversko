@@ -1,2 +1,0 @@
-a@mail.com|lozinka123|127.0.0.1|6000
-b@mail.com|lozinka456|127.0.0.1|6001

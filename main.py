@@ -1,1 +1,0 @@
-#pokretanje aplikacije
