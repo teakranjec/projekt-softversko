@@ -18,16 +18,16 @@ public class JavaPeer {
     byte[] readKey(String path) throws IOException{
         return java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path));
     }
-
+    // Traži ključeve ovog peer-a
     void loadMyKeys(){
         try{
             File dataDir = new File("../data");
             File userDir = new File(dataDir, myEmail);
-
+            // Ako folder ne postoji napravi ga
             if(!userDir.exists()){
                 userDir.mkdirs();
             }
-
+            
             myPublicKey = readKey(new File(userDir, "public.key").getAbsolutePath());
             myPrivateKey = readKey(new File(userDir, "private.key").getAbsolutePath());
         } catch(IOException exc){
@@ -49,7 +49,7 @@ public class JavaPeer {
     File inboxFile;
     File sentFile;
     File outboxFile;
-
+    
     public JavaPeer(String email, int port) {
         this.myEmail = email;
         this.myPort = port;
@@ -61,6 +61,7 @@ public class JavaPeer {
         sentFile = new File(dataDir, email + "_sent.txt");
         outboxFile = new File(dataDir, email + "_outbox.txt");
     }
+    // Čitaj sve korisnike iz users
     void loadPeers() {
         try (BufferedReader br = new BufferedReader(new FileReader("../data/users.txt"))) {
             String line;
@@ -70,7 +71,7 @@ public class JavaPeer {
                     String email = parts[0];
                     String ip = parts[2];
                     int port = Integer.parseInt(parts[3]);
-                    peers.put(email, new PeerInfo(ip, port));
+                    peers.put(email, new PeerInfo(ip, port)); // Spremi podatke o peer-ova u mapu
                     publicKeys.put(email, readKey("../data/" + email+ "/public.key"));
                 }
             }
@@ -80,40 +81,40 @@ public class JavaPeer {
             System.err.println("Greška pri učitavanju korisnika: " + e.getMessage());
         }
     }
-    // Glavna metoda
+    // Main
     public static void main(String[] args) throws Exception {
 
-        // 1. Provjera argumenata
+        // 1. Provjeri argumente
         if (args.length != 2) {
             System.out.println("Usage: java JavaPeer <email> <port>");
             return;
         }
 
-        // 2. Kreiranje instance (objekta)
+        // 2. Stvori objekt i učitaj podatke
         JavaPeer peer = new JavaPeer(args[0], Integer.parseInt(args[1]));
         // 3. Učitavanje korisnika i kljućeva iz datoteke (umjesto ručnog upisivanja)
         peer.loadPeers();
         peer.loadMyKeys(); 
 
-        // 4. Pokretanje servera
+        // 4. Pokreni server
         new Thread(() -> peer.startServer()).start();
 
         // 5. Tajmer za retry
         Timer timer = new Timer();
         timer.schedule(new TimerTask() {
             public void run() {
-                peer.retryPendingMessages();
-                peer.processOutbox();
+                peer.retryPendingMessages(); //Pokušaj opet poslati neuspjele poruke
+                peer.processOutbox(); //Provjeri ima li nešto novo u outboxu
             }
         }, 5000, 5000);
     }
 
-    // Metoda koja provjerava outbox.txt, šalje poruke i briše ih
+    // Procesiraj outbox
     void processOutbox() {
         if (!outboxFile.exists()) return; //JAOOO OVA LINIJA KODA MI JE DALA GLAVOBOLJE
 
         try {
-            // 1. Čitamo sve poruke iz outbox-a
+            // 1. Čitaj sve poruke iz outbox-a
             BufferedReader br = new BufferedReader(new FileReader(outboxFile));
             String line;
             List<String> linesProcessed = new ArrayList<>();
@@ -127,9 +128,8 @@ public class JavaPeer {
                     System.out.println("Java šalje poruku iz outboxa za: " + msg.to);
                     
                     // Pozivamo sendDirect ili dodajemo u pending
-                    // PAZI: Ovdje ne zovemo sendMessage() jer bi ona opet pisala u sent.txt!
-                    // Zovemo logiku slanja direktno:
-                    PeerInfo peer = peers.get(msg.to);
+                    // Ne sendMessage() jer bi ona opet pisala u sent
+                    PeerInfo peer = peers.get(msg.to); // Nađi primatelja, ako je online šalji direktno, inače pending
                     if (peer != null && isPeerOnline(peer)) {
                         sendDirect(peer, msg);
                     } else {
@@ -140,8 +140,7 @@ public class JavaPeer {
             }
             br.close();
 
-            // 2. Ako smo pročitali poruke, BRISANJE sadržaja outbox.txt
-            // (sent.txt ostaje netaknut jer ga nismo ni otvarali)
+            // 2. Nakon obrade svih poruka briši sadržaj outbox-a
             if (!linesProcessed.isEmpty()) {
                 PrintWriter pw = new PrintWriter(outboxFile);
                 pw.print(""); // Piše prazan string, tj. briše sve
@@ -152,15 +151,16 @@ public class JavaPeer {
             e.printStackTrace();
         }
     }
-    // Server dio – prima dolazne poruke
+    // Server dio
      void startServer() {
         new Thread(() -> {
             try {
-                ServerSocket serverSocket = new ServerSocket(myPort);
+                // Otvori port i čekaj
+                ServerSocket serverSocket = new ServerSocket(myPort); 
                 System.out.println("Peer sluša na portu " + myPort);
 
                 while (true) {
-                    Socket socket = serverSocket.accept();
+                    Socket socket = serverSocket.accept(); // Prihvati dolaznu vezu
                     BufferedReader in = new BufferedReader(
                             new InputStreamReader(socket.getInputStream())
                     );
@@ -189,7 +189,7 @@ public class JavaPeer {
                             msg.text = dekriptiranoMsg;
                             msg.subject = dekriptiranoSubject;
                         }    
-                        saveInbox(msg);
+                        saveInbox(msg); // Spremi u inbox poruku
                         System.out.println("Subject poruke:" + msg.subject + "\nPrimljena poruka: " + msg.text);
                         }
                     }
@@ -224,7 +224,7 @@ public class JavaPeer {
         }
     }
 
-    // Direktno slanje poruke
+    // Direktno šalji poruku, enkripcija
     void sendDirect(PeerInfo peer, Message msg) {
         try {
             byte[] keyReciever = publicKeys.get(msg.to);
@@ -242,7 +242,7 @@ public class JavaPeer {
             pendingMessages.add(msg);
         }
     }
-
+    // Ponovno probaj poslat pending
     void retryPendingMessages() {
         if (pendingMessages.isEmpty()) return;
 
@@ -281,11 +281,11 @@ public class JavaPeer {
             }
         }
     }
-
+    // Sprremi u inbox   
     void saveInbox(Message msg) {
         writeToFile(inboxFile, msg);
     }
-
+    // Spremi u sent
     void saveSent(Message msg) {
         writeToFile(sentFile, msg);
     }
@@ -301,7 +301,7 @@ public class JavaPeer {
     }
 
 
-    // Pomoćna klasa za informacije o peer-u
+    // Klasa za podatke o peer-u
     static class PeerInfo {
         String ip;
         int port;
@@ -311,7 +311,7 @@ public class JavaPeer {
             this.port = port;
         }
     }
-
+    // Klasa za poruke
     static class Message {
         String from;
         String to;
@@ -327,7 +327,7 @@ public class JavaPeer {
             this.timestamp = LocalDateTime.now()
                     .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         }
-
+        
         String toFileString() {
             return from + "|" + to + "|" + timestamp + "|" + subject + "|" + text;
         }
